@@ -10,8 +10,6 @@ import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableView;
 import javafx.scene.control.cell.PropertyValueFactory;
 
-import java.sql.*;
-import java.util.ArrayList;
 import java.util.List;
 
 public class BuyerDetailsController {

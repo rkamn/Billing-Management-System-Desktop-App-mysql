@@ -2,18 +2,11 @@ package in.lightbits.billingmanagementsystem;
 
 import javafx.event.ActionEvent;
 import javafx.fxml.FXML;
-import javafx.fxml.FXMLLoader;
-import javafx.scene.Parent;
-import javafx.scene.Scene;
 import javafx.scene.control.Alert;
 import javafx.scene.control.Button;
 import javafx.scene.control.ChoiceBox;
 import javafx.scene.control.TextField;
 import javafx.scene.input.MouseEvent;
-import javafx.stage.Stage;
-
-import java.io.IOException;
-import java.sql.*;
 
 
 public class UpdateBuyerController {
@@ -107,7 +100,7 @@ public class UpdateBuyerController {
             String name = buyerName.getText();
             String mobile = buyerMobile.getText();
             String email = buyerEmail.getText();
-            String address = buyerName.getText();
+            String address = buyerAddress.getText();
             String gender = buyerGenderChoice.getValue();
 
 

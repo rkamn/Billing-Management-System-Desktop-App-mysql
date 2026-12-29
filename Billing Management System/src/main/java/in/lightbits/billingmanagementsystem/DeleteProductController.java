@@ -8,16 +8,10 @@ import javafx.scene.control.ChoiceBox;
 import javafx.scene.control.TextField;
 import javafx.scene.input.MouseEvent;
 
-import java.io.IOException;
-import java.sql.*;
 import java.util.ArrayList;
 import java.util.List;
 
 public class DeleteProductController {
-
-    private static final String DB_URL = "jdbc:mysql://localhost:3306/billing_system";
-    private static final String DB_USER = "root";
-    private static final String DB_PASSWORD = "rakesh458458";
 
     @FXML
     private Button searchProductBtn;

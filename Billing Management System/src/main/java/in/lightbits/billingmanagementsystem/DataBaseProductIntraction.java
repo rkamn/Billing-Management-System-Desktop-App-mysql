@@ -6,10 +6,6 @@ import java.util.ArrayList;
 import java.util.List;
 
 public class DataBaseProductIntraction {
-    private static final String DB_URL = "jdbc:mysql://localhost:3306/billing_system";
-    private static final String DB_USER = "root";
-    private static final String DB_PASSWORD = "rakesh458458";
-
     CustomUtility customUtility = new CustomUtility();
 
     public Products getProductById(String productId){
@@ -20,7 +16,7 @@ public class DataBaseProductIntraction {
             Class.forName("com.mysql.cj.jdbc.Driver");
 
 
-            try (Connection con = DriverManager.getConnection(DB_URL, DB_USER, DB_PASSWORD);
+            try (Connection con = DatabaseConnection.getConnection();
                  PreparedStatement statement = con.prepareStatement(shopQuery)) {
 
                  con.setAutoCommit(false);
@@ -61,7 +57,7 @@ public class DataBaseProductIntraction {
         try {
             Class.forName("com.mysql.cj.jdbc.Driver");
 
-            try (Connection con = DriverManager.getConnection(DB_URL, DB_USER, DB_PASSWORD);
+            try (Connection con = DatabaseConnection.getConnection();
                  PreparedStatement statement = con.prepareStatement(sqlProductSelectQuery)) {
 
                 statement.setString(1, searchBoxName);
@@ -107,7 +103,7 @@ public class DataBaseProductIntraction {
         try {
             Class.forName("com.mysql.cj.jdbc.Driver");
 
-            try (Connection conn = DriverManager.getConnection(DB_URL, DB_USER, DB_PASSWORD);
+            try (Connection conn = DatabaseConnection.getConnection();
                  Statement stmt = conn.createStatement();
                  ResultSet rs = stmt.executeQuery(getAllProductsQuery)) {
 
@@ -138,7 +134,7 @@ public class DataBaseProductIntraction {
         try {
             Class.forName("com.mysql.cj.jdbc.Driver");
 
-            try (Connection conn = DriverManager.getConnection(DB_URL, DB_USER, DB_PASSWORD);
+            try (Connection conn = DatabaseConnection.getConnection();
                  PreparedStatement stmt = conn.prepareStatement(updateProductQuery)) {
 
                 stmt.setString(1, name);
@@ -163,7 +159,7 @@ public class DataBaseProductIntraction {
         String updateQuantityQuery = "UPDATE billing_system.products SET quantity = ?, status =? WHERE id = ?";
         try {
             Class.forName("com.mysql.cj.jdbc.Driver");
-            try (Connection conn = DriverManager.getConnection(DB_URL, DB_USER, DB_PASSWORD);
+            try (Connection conn = DatabaseConnection.getConnection();
                  PreparedStatement stmt = conn.prepareStatement(updateQuantityQuery)) {
 
                     stmt.setInt(1, quantity);
@@ -181,7 +177,7 @@ public class DataBaseProductIntraction {
             String deleteProductQuery = "DELETE FROM billing_system.products WHERE id = ?";
             try {
                 Class.forName("com.mysql.cj.jdbc.Driver");
-                try (Connection conn = DriverManager.getConnection(DB_URL, DB_USER, DB_PASSWORD);
+                try (Connection conn = DatabaseConnection.getConnection();
                      PreparedStatement stmt = conn.prepareStatement(deleteProductQuery)) {
 
                     stmt.setInt(1, id);
@@ -205,7 +201,7 @@ public class DataBaseProductIntraction {
         try{
             Class.forName("com.mysql.cj.jdbc.Driver");
 
-            try (Connection conn = DriverManager.getConnection(DB_URL,DB_USER,DB_PASSWORD);
+            try (Connection conn = DatabaseConnection.getConnection();
                  PreparedStatement stmt = conn.prepareStatement(insertNewProductSQLQuery)) {
                 stmt.setString(1, name);
                 stmt.setString(2, price);

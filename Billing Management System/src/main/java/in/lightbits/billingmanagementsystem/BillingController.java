@@ -4,8 +4,10 @@ import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
 import javafx.event.ActionEvent;
 import javafx.fxml.FXML;
+import javafx.geometry.Side;
 import javafx.scene.control.*;
 import javafx.scene.control.cell.PropertyValueFactory;
+import javafx.scene.input.KeyEvent;
 import javafx.scene.input.MouseEvent;
 import javafx.stage.FileChooser;
 import org.apache.pdfbox.pdmodel.font.*;
@@ -13,8 +15,6 @@ import org.apache.pdfbox.pdmodel.font.*;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.pdmodel.PDPage;
 import org.apache.pdfbox.pdmodel.PDPageContentStream;
-import org.apache.pdfbox.pdmodel.font.PDFont;
-import org.apache.pdfbox.pdmodel.font.PDType1Font;
 
 import java.io.File;
 import java.io.IOException;
@@ -106,6 +106,8 @@ public class BillingController {
     @FXML
     private TextField invoiceOrMobile;
     @FXML
+    private TextField discount;
+    @FXML
     private Button invoiceSearchBtn;
 
     private int countAddProductBtn = 0;
@@ -113,6 +115,7 @@ public class BillingController {
     private float totalAmt = 0;
     private float paidAmt = 0;
     private float returnedAmt = 0;
+
     boolean mobileNotAvailableInDatabase = false;
 
 
@@ -123,14 +126,18 @@ public class BillingController {
     DataBaseIntraction dataBaseIntraction = new DataBaseIntraction();
     List<Products> productsList = new ArrayList<>();
     List<Buyers> buyersList = new ArrayList<>();
-    private ListView<Products> productListPDFView;
 
 
     private ObservableList<Products> productsObservableList;
 
+    private ObservableList<Products> dropdownObservableProducts = FXCollections.observableArrayList(dataBaseProductIntraction.getAllProducts());
+
+
     Shop shop = dataBaseIntraction.getShopDetailsByShopPincode(shopPin);
-    InvoiceNumberGenerator invoiceNumberGenerator = new InvoiceNumberGenerator();
-    String invoiceNum = invoiceNumberGenerator.generateInvoiceNumber();
+    private String invoiceNum;
+    MobileNumberValidation mobileNumberValidation = new MobileNumberValidation();
+
+    ContextMenu suggestionsPopup = new ContextMenu();
 
 
     public BillingController() throws IOException {
@@ -160,6 +167,7 @@ public class BillingController {
         productsTable.setItems(productsObservableList);
 
     }
+
     public void handleShopProfile(){
         shopName.setText(shop.getShopName());
         shopAddress.setText(shop.getShopAddress()+", "+shop.getShopPin()+", M: "+shop.getShopMobile());
@@ -201,8 +209,12 @@ public class BillingController {
 
     public void invoiceSearchBtnHandler(){
         String invoiceOrMobileNumber = invoiceOrMobile.getText();
+        //MobileNumberValidation mobileNumberValidation = new MobileNumberValidation();
+        boolean mobileValidity = mobileNumberValidation.checkMobileValidity(invoiceOrMobileNumber);
+        System.out.println(Character.getNumericValue(invoiceOrMobileNumber.charAt(0))< 5);
+
         Invoices invoices;
-        if(invoiceOrMobileNumber.length() >=10){
+        if(mobileValidity){
             invoices = dataBaseIntraction.searchInvoiceByMobileNumber(invoiceOrMobileNumber);
         }else{
             invoices = dataBaseIntraction.searchInvoiceByInvoiceNumber(invoiceOrMobileNumber);
@@ -234,11 +246,15 @@ public class BillingController {
     public void searchBuyerByMobileBtnHandler() {
 
         String mobile = buyersMobile.getText();
-        MobileNumberValidation mobileNumberValidation = new MobileNumberValidation(mobile);
-        Boolean mobileValidation = mobileNumberValidation.checkMobileValidity();
-        if(mobileValidation){
+       // MobileNumberValidation mobileNumberValidation = new MobileNumberValidation();
+        Boolean mobileValidity = mobileNumberValidation.checkMobileValidity(mobile);
+        if(mobile ==""){
+            buyersName.setText("");
+            buyersEmail.setText("");
+            buyersAddress.setText("");
+        }
+        else if(mobileValidity){
             System.out.println(mobile+" is a valid number, Congratulation!!..");
-
             buyersList = dataBaseIntraction.searchBuyersByMobileNumber(mobile);  // search buyers in database
         if (!buyersList.isEmpty()) {
             for (Buyers buyer : buyersList) {
@@ -257,6 +273,7 @@ public class BillingController {
                 buyersName.setEditable(false);
                 buyersEmail.setEditable(false);
                 buyersAddress.setEditable(false);
+                HSN.setEditable(false);
 
                 mobileNotAvailableInDatabase =false; // means mobile number available in database
 
@@ -271,6 +288,7 @@ public class BillingController {
             buyersName.setEditable(true);
             buyersEmail.setEditable(true);
             buyersAddress.setEditable(true);
+            HSN.setEditable(true);
 
             searchBuyerBtn.setVisible(true);
 
@@ -306,6 +324,7 @@ public class BillingController {
             productId.setText(product.getId()+""); // making string due to error
             price.setText(product.getPrice());
             desc.setText(product.getDescription());
+            HSN.setText(product.getHSN());
             //quantity.setText(product.getQuantity()); // this quantity should be user input not DB quantity
             taxRate.setText(product.getTaxRate());  // +" %"
             status.setText(product.getStatus());
@@ -386,8 +405,23 @@ public class BillingController {
     }
 
     public void billingSaveBtnHandler(ActionEvent actionEvent) throws IOException {
+        if (productsObservableList == null || productsObservableList.isEmpty()) {
+            customUtility.showAlertActionStatus(Alert.AlertType.WARNING, "Billing Error", "Please add at least one product before saving the bill.");
+            return;
+        }
+        if (paidAmount == null || paidAmount.getText().isEmpty()) {
+            customUtility.showAlertActionStatus(Alert.AlertType.WARNING, "Input Error", "Please enter the amount paid.");
+            return;
+        }
+        if (discount == null || discount.getText().isEmpty()) {
+            discount.setText("0");
+        }
 
         checkBuyersDetailsNotEmpty();  // checks buyer when mobile not available in database
+
+        if (invoiceNum == null) {
+            invoiceNum = InvoiceNumberGenerator.generateInvoiceNumber();
+        }
 
         paidAmountCalculation(); // paid and return amount calculation
 
@@ -397,15 +431,20 @@ public class BillingController {
 
         invoicePDF();  // invoice save in the computer
 
-        saveInvoiceToDatabase();  // save invoice to database
+        boolean invoiceSaved = saveInvoiceToDatabase();  // save invoice to database
 
-        resetStatusAll();
+        if (invoiceSaved) {
+            resetStatusAll();
+        } else {
+            customUtility.showAlertActionStatus(Alert.AlertType.ERROR, "Invoice Not Saved", "The bill could not be saved. Invoice " + invoiceNum + " has been retained for retry.");
+        }
 
     }
 
     public void resetStatusAll(){
         searchBuyerBtn.setVisible(true);
         billingResetBtnHandler();
+        invoiceNum = null;
     }
 
     public void checkBuyersDetailsNotEmpty(){
@@ -452,9 +491,10 @@ public class BillingController {
             float cgst = cgstOrSgst();
             float sgst = cgstOrSgst();
             float taxablePrice = totalTaxablePrice();
+            float offerToYou = Float.parseFloat(discount.getText());
             buyersId = dataBaseIntraction.getBuyerByMobileNumber(mobile).getId();
 
-            status = dataBaseIntraction.storeInvoiceDataToDatabase(buyersId, customerName, mobile, totalAmount, date, invoiceNum, cgst, sgst, taxablePrice);
+            status = dataBaseIntraction.storeInvoiceDataToDatabase(buyersId, customerName, mobile, totalAmount, date, invoiceNum, cgst, sgst, taxablePrice,offerToYou);
             System.out.println("Invoice stored with number: " + invoiceNum);
         } catch (Exception e) {
             e.printStackTrace();
@@ -528,11 +568,9 @@ public class BillingController {
 
                 String[] productDetails = {"S.No.", "Product", "HSN code","Price", "Quantity", "CGST %", "CGST Amt","SGST %", "SGST Amt", "Total"};
                 float margin = 40;
-                float yStart = page.getMediaBox().getHeight() - margin;
                 float tableWidth = page.getMediaBox().getWidth() - 2 * margin;
                 //float yPosition = yStart;
                 float rowHeight = 15;  // 20
-                float tableHeight = rowHeight * productDetails.length;
                 float cellMargin = 5f;
 
                 // Draw the table headers
@@ -568,7 +606,7 @@ public class BillingController {
 
                     contentStream.beginText();
                     contentStream.newLineAtOffset(xPos * 3 * xPositionMul, yPosition-11);  // SSN number
-                    contentStream.showText("HSN000" +sNo);
+                    contentStream.showText(product.getHSN());
                     contentStream.endText();
 
                     int localTax = Integer.parseInt(product.getTaxRate());
@@ -623,7 +661,12 @@ public class BillingController {
                 contentStream.newLine();
                 contentStream.showText("Total Amount Paid: ₹" + paidAmountCalculation());
                 contentStream.newLine();
-                contentStream.showText("Amount Due / Returned: ₹" + returnedAmountCalculation());
+                float offerToYou = Float.parseFloat(discount.getText());
+                contentStream.showText("Discount : ₹"+offerToYou);
+                contentStream.newLine();
+                contentStream.showText("Amount After Discount : ₹ " + (totalAmount - offerToYou));
+                contentStream.newLine();
+                contentStream.showText("Amount Due / Returned: ₹" + (returnedAmountCalculation()));
                 contentStream.newLine();
                 contentStream.showText("------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------");
                 contentStream.newLine();
@@ -699,6 +742,9 @@ public class BillingController {
 
         invoice.append("Total Amount Due: ₹").append(calculateTotalSummation()).append("\n");
         invoice.append("Total Amount Paid: ₹").append(paidAmountCalculation()).append("\n");
+        float offerToYou = Float.parseFloat(discount.getText());
+        invoice.append("Discount : ₹").append(offerToYou).append("\n");
+        invoice.append("Amount After Discount : ₹").append(calculateTotalSummation() - offerToYou).append("\n");
         invoice.append("Amount Due / Returned: ₹").append(returnedAmountCalculation()).append("\n");
         invoice.append("----------------------------\n");
         invoice.append("Thank you for your purchase!");
@@ -727,6 +773,7 @@ public class BillingController {
         totalAmount.clear();
         paidAmount.clear();
         returnedAmount.clear();
+        discount.clear();
 
         productsObservableList.clear();  //clear table data
 
@@ -735,7 +782,7 @@ public class BillingController {
 
     public void billingCloseBtnHandler(ActionEvent actionEvent) {
         System.out.println(actionEvent.getEventType() + ": closeBtnHandler ");
-        customUtility.showAlertActionStatus(Alert.AlertType.INFORMATION, "Closing Update Bayer Page..", "Thank you!!");
+        customUtility.showAlertActionStatus(Alert.AlertType.INFORMATION, "Closing..", "closing page..., Thank you!!");
         // navigation to home-view.fxml
         customUtility.navigationToNewPage(closeBillingBtn, basePath+"home-view.fxml");
     }
@@ -805,18 +852,87 @@ public class BillingController {
     }
     public float returnedAmountCalculation(){
         //returned amount calculation
-        String rAmount = returnedAmount.getText();
-        returnedAmt = totalAmt - paidAmt;
+        float offerToYou = Float.parseFloat(discount.getText());
+        returnedAmt = totalAmt - paidAmt - offerToYou;
         System.out.println("Amount Returned: "+returnedAmt);
         returnedAmount.setText(returnedAmt+"");
         returnedAmount.setEditable(false);
+
         return returnedAmt;
     }
 
 
     public void handleFocusGainedInvoice(MouseEvent mouseEvent) {
+
     }
 
     public void handleFocusLostInvoice(MouseEvent mouseEvent) {
     }
+
+    public void handleFocusGainedProductName(MouseEvent mouseEvent) {
+        System.out.println("inside focus gain");
+        productName.setPromptText("start typing at least 3 character...");
+        productName.addEventHandler(KeyEvent.KEY_TYPED, event -> {
+            String input = productName.getText();
+            if(input.length() >= 3){
+                System.out.println("inside event...");
+                System.out.println("input data: " + input);
+                showSuggestions(productName, input);
+            } else {
+                // Hide suggestions if input length is 3 or less
+                suggestionsPopup.hide();
+            }
+        });
+    }
+
+    private void showSuggestions(TextField productName, String input) {
+        ObservableList<CustomMenuItem> menuItems = FXCollections.observableArrayList();
+        System.out.println("inside suggestion");
+        for (Products product : dropdownObservableProducts) {
+            System.out.println("inside suggestion list");
+            if (product.getName().toLowerCase().contains(input.toLowerCase())) {
+                System.out.println("inside suggestion list : "+product.getName());
+                Label suggestionLabel = new Label(product.getName());
+                CustomMenuItem item = new CustomMenuItem(suggestionLabel,true);
+                item.setOnAction(event -> {
+                    // Set the text to the selected suggestion and hide the popup
+                    productName.setText(product.getName());
+                    suggestionsPopup.hide();
+                });
+                menuItems.add(item);
+            }
+        }
+        // If there are no matching suggestions, hide the popup
+        if (menuItems.isEmpty()) {
+            System.out.println("inside hide suggestion bcz of empty");
+            suggestionsPopup.hide();
+        } else {
+            System.out.println("inside suggestion getItem");
+            suggestionsPopup.getItems().clear();
+            suggestionsPopup.getItems().addAll(menuItems);
+            if (!suggestionsPopup.isShowing()) {
+                System.out.println("inside suggestion getItem inner");
+                suggestionsPopup.show(productName, productName.getLayoutX(), productName.getLayoutY() + productName.getHeight());
+                suggestionsPopup.show(productName, Side.BOTTOM, 1, 1);
+            }
+        }
+    }
+
+    public void productAutoSuggestion(){
+        productName.setPromptText("start typing...");
+        productName.addEventHandler(KeyEvent.KEY_RELEASED, event -> {
+            String input = productName.getText();
+            if(input.length() >= 3){
+
+                showSuggestions(productName, input);
+            } else {
+                // Hide suggestions if input length is 3 or less
+                suggestionsPopup.hide();
+            }
+        });
+    }
+
+    public void handleFocusLostProductName(MouseEvent mouseEvent) {
+    }
+
 }

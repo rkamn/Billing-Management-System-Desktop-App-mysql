@@ -72,7 +72,7 @@ public class Users {
                 "id=" + id +
                 ", fullName='" + fullName + '\'' +
                 ", username='" + username + '\'' +
-                ", password='" + password + '\'' +
+                ", password='[REDACTED]'" +
                 ", mobile='" + mobile + '\'' +
                 '}';
     }

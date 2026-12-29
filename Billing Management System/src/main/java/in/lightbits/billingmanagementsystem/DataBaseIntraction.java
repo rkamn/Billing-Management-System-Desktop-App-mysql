@@ -3,44 +3,51 @@ package in.lightbits.billingmanagementsystem;
 import javafx.scene.control.Alert;
 import java.sql.*;
 import java.sql.Connection;
-import java.sql.DriverManager;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.time.LocalDate;
 import java.util.*;
 
 public class DataBaseIntraction {
-    private static final String DB_URL = "jdbc:mysql://localhost:3306/billing_system";
-    private static final String DB_USER = "root";
-    private static final String DB_PASSWORD = "rakesh458458";
     CustomUtility customUtility = new CustomUtility();
 
 
 
     //authenticate user
     boolean authenticateUser(String username, String password) {
-        boolean isAuthenticated = false;
         try {
-            // Optional but good practice for older versions
             Class.forName("com.mysql.cj.jdbc.Driver");
 
-            try (Connection connection = DriverManager.getConnection(DB_URL, DB_USER, DB_PASSWORD)) {
-                String sql = "SELECT * FROM users WHERE username = ? AND password = ?";
-                System.out.println(sql);
+            try (Connection connection = DatabaseConnection.getConnection()) {
+                String sql = "SELECT password FROM users WHERE username = ?";
                 try (PreparedStatement statement = connection.prepareStatement(sql)) {
                     statement.setString(1, username);
-                    statement.setString(2, password);
                     try (ResultSet resultSet = statement.executeQuery()) {
                         if (resultSet.next()) {
-                            isAuthenticated = true;
+                            String storedPassword = resultSet.getString("password");
+                            if (!PasswordHasher.verify(password, storedPassword)) {
+                                return false;
+                            }
+                            if (!storedPassword.startsWith("pbkdf2-sha256$")) {
+                                String upgradedPassword = PasswordHasher.hash(password);
+                                try (PreparedStatement update = connection.prepareStatement(
+                                        "UPDATE users SET password = ? WHERE username = ? AND password = ?")) {
+                                    update.setString(1, upgradedPassword);
+                                    update.setString(2, username);
+                                    update.setString(3, storedPassword);
+                                    return update.executeUpdate() == 1;
+                                }
+                            }
+                            return true;
                         }
                     }
                 }
             }
-        } catch (Exception e) {
-            e.printStackTrace();
+        } catch (SQLException | ClassNotFoundException | java.security.GeneralSecurityException e) {
+            customUtility.showAlertActionStatus(Alert.AlertType.ERROR, "Authentication Error",
+                    "Could not authenticate. Check the database configuration and connection.");
         }
-        return isAuthenticated;
+        return false;
     }
 
     public Users getUsers(String username) {
@@ -51,7 +58,7 @@ public class DataBaseIntraction {
             Class.forName("com.mysql.cj.jdbc.Driver");
 
 
-            try (Connection con = DriverManager.getConnection(DB_URL, DB_USER, DB_PASSWORD);
+            try (Connection con = DatabaseConnection.getConnection();
                  PreparedStatement statement = con.prepareStatement(sqlUserSelectQuery)) {
 
                 statement.setString(1, username);
@@ -89,7 +96,7 @@ public class DataBaseIntraction {
         try {
             Class.forName("com.mysql.cj.jdbc.Driver");
 
-            try (Connection conn = DriverManager.getConnection(DB_URL, DB_USER, DB_PASSWORD);
+            try (Connection conn = DatabaseConnection.getConnection();
                  Statement stmt = conn.createStatement();
                  ResultSet rs = stmt.executeQuery(getAllBuyersQuery)) {
 
@@ -120,7 +127,7 @@ public class DataBaseIntraction {
             Class.forName("com.mysql.cj.jdbc.Driver");
 
 
-            try (Connection con = DriverManager.getConnection(DB_URL, DB_USER, DB_PASSWORD);
+            try (Connection con = DatabaseConnection.getConnection();
                  PreparedStatement statement = con.prepareStatement(sqlBayerSelectQuery)) {
 
                 statement.setString(1, mobile);
@@ -158,7 +165,7 @@ public class DataBaseIntraction {
         try {
             Class.forName("com.mysql.cj.jdbc.Driver");
 
-            try (Connection con = DriverManager.getConnection(DB_URL, DB_USER, DB_PASSWORD);
+            try (Connection con = DatabaseConnection.getConnection();
                  PreparedStatement statement = con.prepareStatement(shopQuery)) {
 
                 statement.setString(1, pincode);
@@ -201,7 +208,7 @@ public class DataBaseIntraction {
         try {
             Class.forName("com.mysql.cj.jdbc.Driver");
 
-            try (Connection conn = DriverManager.getConnection(DB_URL, DB_USER, DB_PASSWORD);
+            try (Connection conn = DatabaseConnection.getConnection();
                  Statement stmt = conn.createStatement();
                  ResultSet rs = stmt.executeQuery(getAllBuyersQuery)) {
 
@@ -231,7 +238,7 @@ public class DataBaseIntraction {
         try {
             Class.forName("com.mysql.cj.jdbc.Driver");
 
-            try (Connection conn = DriverManager.getConnection(DB_URL, DB_USER, DB_PASSWORD);
+            try (Connection conn = DatabaseConnection.getConnection();
                  Statement stmt = conn.createStatement();
                  ResultSet rs = stmt.executeQuery(getAllBuyersQuery)) {
 
@@ -261,7 +268,7 @@ public class DataBaseIntraction {
         try {
             Class.forName("com.mysql.cj.jdbc.Driver");
 
-            try (Connection conn = DriverManager.getConnection(DB_URL, DB_USER, DB_PASSWORD);
+            try (Connection conn = DatabaseConnection.getConnection();
                  PreparedStatement stmt = conn.prepareStatement(updateBuyerQuery)) {
 
                 stmt.setString(1, name);
@@ -287,7 +294,7 @@ public class DataBaseIntraction {
         String deleteQuery = "DELETE FROM billing_system.buyers WHERE id = ?";
         try {
             Class.forName("com.mysql.cj.jdbc.Driver");
-            try (Connection conn = DriverManager.getConnection(DB_URL, DB_USER, DB_PASSWORD);
+            try (Connection conn = DatabaseConnection.getConnection();
                  PreparedStatement stmt = conn.prepareStatement(deleteQuery)) {
 
                 stmt.setInt(1, id);
@@ -302,15 +309,14 @@ public class DataBaseIntraction {
 
 
 
-
     //insert new buyer entry to db
     public void insertNewBuyersData(String name, String mobile, String email, String address, String gender) {
-        String insertNewBuyerSQLQuery =   "INSERT INTO billing_system.buyers ( name, mobile, email,address, gender) values (?,?,?,?,?)";
+        String insertNewBuyerSQLQuery =   "INSERT INTO billing_system.buyers ( name, mobile, email, address, gender) values (?,?,?,?,?)";
 
         try{
             Class.forName("com.mysql.cj.jdbc.Driver");
 
-        try (Connection conn = DriverManager.getConnection(DB_URL,DB_USER,DB_PASSWORD);
+        try (Connection conn = DatabaseConnection.getConnection();
              PreparedStatement stmt = conn.prepareStatement(insertNewBuyerSQLQuery)) {
             stmt.setString(1, name);
             stmt.setString(2, mobile);
@@ -325,13 +331,13 @@ public class DataBaseIntraction {
     }
 
 
-    public boolean storeInvoiceDataToDatabase(int buyer_id, String name, String mobile , float total, LocalDate date, String invoice, float cgst, float sgst, float taxable_price) {
+    public boolean storeInvoiceDataToDatabase(int buyer_id, String name, String mobile , float total, LocalDate date, String invoice, float cgst, float sgst, float taxable_price, float discount) {
         boolean status = false;
-        String invoiceInsertQuery = "INSERT INTO invoices (buyer_id, name, mobile, total, date, invoice, cgst, sgst, taxable_price) VALUES (?, ?, ?, ?, ?,?,?,?, ?)";
+        String invoiceInsertQuery = "INSERT INTO invoices (buyer_id, name, mobile, total, date, invoice, cgst, sgst, taxable_price,discount) VALUES (?, ?, ?, ?, ?,?,?,?,?, ?)";
         try {
             Class.forName("com.mysql.cj.jdbc.Driver");
 
-            try (Connection conn = DriverManager.getConnection(DB_URL, DB_USER, DB_PASSWORD);
+            try (Connection conn = DatabaseConnection.getConnection();
                  PreparedStatement statement = conn.prepareStatement(invoiceInsertQuery)) {
 
                 statement.setInt(1, buyer_id);
@@ -343,6 +349,7 @@ public class DataBaseIntraction {
                 statement.setDouble(7, cgst);
                 statement.setDouble(8, sgst);
                 statement.setDouble(9, taxable_price);
+                statement.setDouble(10, discount);
 
                 statement.executeUpdate();
                 status = true;
@@ -364,7 +371,7 @@ public class DataBaseIntraction {
         String sqlBayerSelectQuery = "select * from billing_system.buyers where mobile = ? ";
         try{
             Class.forName("com.mysql.cj.jdbc.Driver");
-            try (Connection con = DriverManager.getConnection(DB_URL,DB_USER,DB_PASSWORD);
+            try (Connection con = DatabaseConnection.getConnection();
 
                  PreparedStatement statement = con.prepareStatement(sqlBayerSelectQuery)){
 
@@ -409,12 +416,14 @@ public class DataBaseIntraction {
 
     public Invoices searchInvoiceByMobileNumber(String mobile) {
         Invoices invoices = new Invoices();
-        String sqlBayerSelectQuery = "select * from billing_system.invoices where mobile = ? ";
+
+        //String sqlBayerSelectQuery = "select * from billing_system.invoices where mobile = ? ";
+        String sqlBayerSelectQuery = "select * from billing_system.invoices where mobile = ? ORDER BY id DESC LIMIT 1";
         try {
             Class.forName("com.mysql.cj.jdbc.Driver");
 
 
-            try (Connection con = DriverManager.getConnection(DB_URL, DB_USER, DB_PASSWORD);
+            try (Connection con = DatabaseConnection.getConnection();
                  PreparedStatement statement = con.prepareStatement(sqlBayerSelectQuery)) {
 
                 statement.setString(1, mobile);
@@ -462,7 +471,7 @@ public class DataBaseIntraction {
         try {
             Class.forName("com.mysql.cj.jdbc.Driver");
 
-            try (Connection con = DriverManager.getConnection(DB_URL, DB_USER, DB_PASSWORD);
+            try (Connection con = DatabaseConnection.getConnection();
                  PreparedStatement statement = con.prepareStatement(sqlInvoicesSelectQuery)) {
 
                 statement.setString(1, invoice);
@@ -481,7 +490,8 @@ public class DataBaseIntraction {
                     invoices.setInvoice(resultSet.getString("invoice"));
                     invoices.setCgst(resultSet.getDouble("cgst"));
                     invoices.setSgst(resultSet.getDouble("sgst"));
-                    invoices.setTaxable_price(resultSet.getDouble("taxaple_price"));
+                    invoices.setTaxable_price(resultSet.getDouble("taxable_price"));
+                    invoices.setDiscount(resultSet.getDouble("discount"));
 
                     System.out.println("Id : " + invoices.getId());
                     System.out.println("Buyer_id : " + invoices.getBuyer_id());
@@ -493,6 +503,7 @@ public class DataBaseIntraction {
                     System.out.println("Email : " + invoices.getCgst());
                     System.out.println("Gender : " + invoices.getSgst());
                     System.out.println("Address : " + invoices.getTaxable_price());
+                    System.out.println("Address : " + invoices.getDiscount());
                 }
             }
         } catch (SQLException | ClassNotFoundException e) {
@@ -512,7 +523,7 @@ public class DataBaseIntraction {
             Class.forName("com.mysql.cj.jdbc.Driver");
 
 
-            try (Connection con = DriverManager.getConnection(DB_URL, DB_USER, DB_PASSWORD);
+            try (Connection con = DatabaseConnection.getConnection();
                  PreparedStatement statement = con.prepareStatement(sqlBayerSelectQuery)) {
 
                 statement.setInt(1, id);
