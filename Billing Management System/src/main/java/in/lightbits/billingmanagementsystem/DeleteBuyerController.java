@@ -13,10 +13,6 @@ import java.sql.*;
 
 public class DeleteBuyerController{
 
-    private static final String DB_URL = "jdbc:mysql://localhost:3306/billing_system";
-    private static final String DB_USER = "root";
-    private static final String DB_PASSWORD = "rakesh458458";
-
     @FXML
     private TextField searchBox;
 
@@ -57,7 +53,7 @@ public class DeleteBuyerController{
             Class.forName("com.mysql.cj.jdbc.Driver");
 
 
-            try (Connection con = DriverManager.getConnection(DB_URL,DB_USER,DB_PASSWORD);
+            try (Connection con = DatabaseConnection.getConnection();
                  PreparedStatement statement = con.prepareStatement(sqlBayerSelectQuery)){
 
                 statement.setString(1, searchBoxMobile);

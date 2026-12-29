@@ -15,8 +15,6 @@ import org.apache.pdfbox.pdmodel.font.*;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.pdmodel.PDPage;
 import org.apache.pdfbox.pdmodel.PDPageContentStream;
-import org.apache.pdfbox.pdmodel.font.PDFont;
-import org.apache.pdfbox.pdmodel.font.PDType1Font;
 
 import java.io.File;
 import java.io.IOException;
@@ -136,8 +134,7 @@ public class BillingController {
 
 
     Shop shop = dataBaseIntraction.getShopDetailsByShopPincode(shopPin);
-    InvoiceNumberGenerator invoiceNumberGenerator = new InvoiceNumberGenerator();
-    String invoiceNum = invoiceNumberGenerator.generateInvoiceNumber();
+    private String invoiceNum;
     MobileNumberValidation mobileNumberValidation = new MobileNumberValidation();
 
     ContextMenu suggestionsPopup = new ContextMenu();
@@ -408,8 +405,23 @@ public class BillingController {
     }
 
     public void billingSaveBtnHandler(ActionEvent actionEvent) throws IOException {
+        if (productsObservableList == null || productsObservableList.isEmpty()) {
+            customUtility.showAlertActionStatus(Alert.AlertType.WARNING, "Billing Error", "Please add at least one product before saving the bill.");
+            return;
+        }
+        if (paidAmount == null || paidAmount.getText().isEmpty()) {
+            customUtility.showAlertActionStatus(Alert.AlertType.WARNING, "Input Error", "Please enter the amount paid.");
+            return;
+        }
+        if (discount == null || discount.getText().isEmpty()) {
+            discount.setText("0");
+        }
 
         checkBuyersDetailsNotEmpty();  // checks buyer when mobile not available in database
+
+        if (invoiceNum == null) {
+            invoiceNum = InvoiceNumberGenerator.generateInvoiceNumber();
+        }
 
         paidAmountCalculation(); // paid and return amount calculation
 
@@ -419,15 +431,20 @@ public class BillingController {
 
         invoicePDF();  // invoice save in the computer
 
-        saveInvoiceToDatabase();  // save invoice to database
+        boolean invoiceSaved = saveInvoiceToDatabase();  // save invoice to database
 
-        resetStatusAll();
+        if (invoiceSaved) {
+            resetStatusAll();
+        } else {
+            customUtility.showAlertActionStatus(Alert.AlertType.ERROR, "Invoice Not Saved", "The bill could not be saved. Invoice " + invoiceNum + " has been retained for retry.");
+        }
 
     }
 
     public void resetStatusAll(){
         searchBuyerBtn.setVisible(true);
         billingResetBtnHandler();
+        invoiceNum = null;
     }
 
     public void checkBuyersDetailsNotEmpty(){
@@ -551,11 +568,9 @@ public class BillingController {
 
                 String[] productDetails = {"S.No.", "Product", "HSN code","Price", "Quantity", "CGST %", "CGST Amt","SGST %", "SGST Amt", "Total"};
                 float margin = 40;
-                float yStart = page.getMediaBox().getHeight() - margin;
                 float tableWidth = page.getMediaBox().getWidth() - 2 * margin;
                 //float yPosition = yStart;
                 float rowHeight = 15;  // 20
-                float tableHeight = rowHeight * productDetails.length;
                 float cellMargin = 5f;
 
                 // Draw the table headers
@@ -837,7 +852,6 @@ public class BillingController {
     }
     public float returnedAmountCalculation(){
         //returned amount calculation
-        String rAmount = returnedAmount.getText();
         float offerToYou = Float.parseFloat(discount.getText());
         returnedAmt = totalAmt - paidAmt - offerToYou;
         System.out.println("Amount Returned: "+returnedAmt);

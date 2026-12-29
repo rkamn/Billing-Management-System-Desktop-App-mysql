@@ -10,6 +10,8 @@ public class LoginController {
     @FXML
     private PasswordField passwordField;
     @FXML
+    private TextField visiblePasswordField;
+    @FXML
     private CheckBox showPasswordCheckBox;
     @FXML
     private Button loginButton;
@@ -26,14 +28,28 @@ public class LoginController {
        //setEventHandlers();
     }
 
+    @FXML
+    private void initialize() {
+        passwordField.textProperty().addListener((observable, oldValue, newValue) -> {
+            if (!visiblePasswordField.getText().equals(newValue)) {
+                visiblePasswordField.setText(newValue);
+            }
+        });
+        visiblePasswordField.textProperty().addListener((observable, oldValue, newValue) -> {
+            if (!passwordField.getText().equals(newValue)) {
+                passwordField.setText(newValue);
+            }
+        });
+        visiblePasswordField.setVisible(false);
+        visiblePasswordField.setManaged(false);
+    }
+
     public void handlePasswordCheckBox(ActionEvent actionEvent) {
-        if(showPasswordCheckBox.isSelected()){
-            String password = passwordField.getText();
-            System.out.println("inside checkbox: "+password);
-            showPasswordCheckBox.setText(password);
-        }else {
-            showPasswordCheckBox.setText("Show Password");
-        }
+        boolean showPassword = showPasswordCheckBox.isSelected();
+        passwordField.setVisible(!showPassword);
+        passwordField.setManaged(!showPassword);
+        visiblePasswordField.setVisible(showPassword);
+        visiblePasswordField.setManaged(showPassword);
     }
 
     @FXML
@@ -43,22 +59,19 @@ public class LoginController {
         String password = passwordField.getText();
 
         usernameField.setText(username);
-        System.out.println(username);
-
         SessionManager.getInstance().setUsername(username);  // store username for later use
 
         Boolean authUser = dataBaseIntraction.authenticateUser(username, password);
+        passwordField.clear();
+        visiblePasswordField.clear();
         if (authUser) {
             customUtility.showAlertActionStatus(Alert.AlertType.INFORMATION, "Login Successful", "Welcome Sir/Ma'am, Your Username : " + username);
 
             // Switch to another scene/window home-view
             customUtility.navigationToNewPage(loginButton,basePath+"home-view.fxml");
 
-            System.out.println("Welcome :  " + username +" your login status : "+authUser);
         } else {
             customUtility.showAlertActionStatus(Alert.AlertType.ERROR, "Login Failed", "Invalid username or password.");
-            System.out.println("Your Login Status : "+authUser);
-            System.out.println("Login Failed, Invalid user : "+ username +" or password : "+ password);
         }
         return username;
     }

@@ -34,6 +34,7 @@
             <TextField fx:id="usernameField" layoutX="706.0" layoutY="157.0" prefHeight="26.0" prefWidth="111.0" promptText="Username" />
             <Label layoutX="634.0" layoutY="192.0" prefHeight="26.0" prefWidth="66.0" text="Password :" />
             <PasswordField fx:id="passwordField" layoutX="706.0" layoutY="192.0" prefHeight="26.0" prefWidth="111.0" promptText="Password" />
+            <TextField fx:id="visiblePasswordField" layoutX="706.0" layoutY="192.0" prefHeight="26.0" prefWidth="111.0" promptText="Password" />
             <CheckBox fx:id="showPasswordCheckBox" layoutX="706.0" layoutY="225.0" onAction="#handlePasswordCheckBox" text="Show Password" />
 
             <Button fx:id="loginButton" layoutX="704.0" layoutY="254.0" onAction="#handleLogin" text="Login" />
